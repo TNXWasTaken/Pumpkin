@@ -100,8 +100,8 @@ jobs:
         run: cargo nextest run --verbose
       - name: Cargo doctest
         run: cargo test --doc --verbose
-  build_release:
-    name: Build project in release
+  build:
+    name: Build project
     runs-on: ${{ matrix.os }}
     needs: [build_and_test]
     strategy:
@@ -116,6 +116,11 @@ jobs:
           ]
         toolchain:
           - stable
+        profile:
+          [
+            release,
+            dev,
+          ]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -123,19 +128,21 @@ jobs:
 
       - run: rustup update ${{ matrix.toolchain }} && rustup default ${{ matrix.toolchain }}
       - uses: Swatinem/rust-cache@v2
-      
-      - name: Build Release
+
+      - name: Build ${{ matrix.profile }}
         shell: bash
         run: |
-          cargo build --verbose --release
-          
+          cargo build --verbose --profile ${{ matrix.profile }}
+
       - name: Prepare artifacts
+        if: matrix.profile == 'release'
         shell: bash
         run: |
           mkdir -p dist
           if [ "${{ runner.os }}" == "Windows" ]; then EXT=".exe"; fi
           cp "target/release/pumpkin$EXT" "dist/pumpkin-${{ runner.arch }}-${{ runner.os }}$EXT"
       - name: Export executable
+        if: matrix.profile == 'release'
         uses: actions/upload-artifact@v7
         with:
           name: pumpkin-${{ runner.arch }}-${{ runner.os }}
@@ -144,7 +151,7 @@ jobs:
   draft_release:
     permissions:
       contents: write
-    needs: [build_release]
+    needs: [build]
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     steps:
